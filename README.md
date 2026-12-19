@@ -1,149 +1,132 @@
-# XiaomiRemote — 小米蓝牙语音遥控器按键重映射
+<p align="center">
+  <img src="assets/app-icon-preview.png" width="128" alt="XiaomiRemote 图标">
+</p>
 
-> GitHub 仓库：https://github.com/ashtondebug/xiaomi-remote · 发行版（下载即用）：https://github.com/ashtondebug/xiaomi-remote/releases
+<h1 align="center">XiaomiRemote</h1>
 
-只对指定的小米蓝牙语音遥控器生效、可配置的 Windows 按键重映射工具；**不改动物理键盘**，也不使用全局键盘钩子拦截其他输入。
+<p align="center"><b>小米蓝牙语音遥控器 · Windows 按键重映射</b></p>
 
-- 目标设备：Windows 中显示为“小米蓝牙语音遥控器”（重连后可能显示为 `MI RC`）的 BLE HOGP 遥控器
-- 硬件标识：VID `2717` / PID `32B8`（`VID&012717_PID&32B8`），蓝牙地址 `A842A7A0B0A0`
-- 当前阶段：**命令行 + JSON 配置文件**（界面与开机自启在后续阶段）
+<p align="center">
+  只对你指定的那台遥控器生效 —— 12 键完全可配置 · 开机静默接管 · 配置热加载 · WPF 控制台<br>
+  不改动物理键盘，不使用全局键盘钩子
+</p>
 
-## 工作原理
+<p align="center">
+  <a href="https://github.com/ashtondebug/xiaomi-remote/releases">⬇️ 下载即用</a> ·
+  <a href="#-下载与安装">🚀 快速开始</a> ·
+  <a href="#-gui-控制台">🖥️ GUI 控制台</a> ·
+  <a href="#-默认按键映射">🎮 默认映射</a> ·
+  <a href="https://github.com/ashtondebug/xiaomi-remote/issues">💬 反馈</a>
+</p>
 
-采用与参考项目 SayAll 相同的 D2 方案：
+<p align="center">
+  <a href="https://github.com/ashtondebug/xiaomi-remote/releases/latest"><img src="https://img.shields.io/github/v/release/ashtondebug/xiaomi-remote?style=flat-square&label=release" alt="最新发行版"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square" alt="平台">
+  <img src="https://img.shields.io/badge/runtime-.NET%209%20%E5%86%85%E7%BD%AE-512BD4?style=flat-square" alt="运行时内置">
+  <img src="https://img.shields.io/badge/tests-72%20passed-4C1AED?style=flat-square" alt="测试">
+</p>
 
-1. **屏蔽原生按键**：启动时用 SetupAPI `DiInstallDevice` 把遥控器的“键盘子设备”（`HID\...` 实例）单独改绑到系统自带的通用 HID 驱动 `input.inf`（HID-compliant device）。改绑只针对这一个设备实例，同型号或物理键盘不受影响，且无需重启。
-2. **读取按键**：通过 BthPort ETW（Event 402 / HCIRAW）实时读取遥控器与电脑之间的 HCI ACL 数据，解析 ATT Notification 中键盘报告特征 `0x002E` 的 8 字节报告（`[修饰键, 0, usage×6]`），转换成按键按下/抬起边沿。
-3. **映射与注入**：`MappingEngine` 按配置执行点按/长按状态机，通过 `SendInput` 注入目标按键；`--dry-run` 只打印动作不注入。
-4. **退出恢复**：Ctrl+C 正常退出时释放所有按住的模拟键，并把设备改绑回原生键盘驱动 `keyboard.inf` / `kbdhid`。恢复操作是幂等的，可随时用 `restore` 命令手动执行。
+<p align="center">
+  <img src="src/XiaomiRemote.Gui/Assets/remote-front.png" width="160" alt="小米蓝牙语音遥控器正面">
+</p>
 
-> 改绑后 ETW 报告仍然会到达；遥控器所有按键（包括音量、电源等未映射键）都由本软件接管，需要什么动作就在配置里写什么。
+> **目标设备**：Windows 中显示为“小米蓝牙语音遥控器”（重连后为 `MI RC`）的 BLE HOGP 遥控器 · VID `2717` / PID `32B8` · 蓝牙地址 `A842A7A0B0A0`
 
-## 目录结构
+<details>
+<summary>📑 目录</summary>
 
-```
-XiaomiRemote.sln
-config/config.json                 默认配置文件（init-config 生成）
-assets/app.ico                     应用图标（黑色遥控器 + 橙色电源键；tools/make-icon.ps1 生成，三个 exe 统一使用）
-src/XiaomiRemote.Core/             核心库（net9.0-windows）
-  Config/                          JSON 配置模型、加载与编译校验
-  Input/                           遥控器按键目录、PC 键目录、键盘报告解码、手势状态机、SendInput 注入
-  Etw/                             BthPort ETW 实时会话、HCI/ATT 解析、连接绑定路由、注册表状态检查
-  Interop/                         SetupAPI DiInstallDevice 改绑/恢复、设备定位与驱动分类
-  Runtime/                         队列 + 工作线程的按键管线
-  Diagnostics/                     日志接口
-src/XiaomiRemote.Cli/              命令行程序 xiaomi-remote
-src/XiaomiRemote.Boot/             无窗口启动器 xiaomi-remote-boot（WinExe，供计划任务自启调用）
-src/XiaomiRemote.Gui/              WPF 控制台 xiaomi-remote-gui（信息页/映射编辑/图片热区/实时高亮/托盘）
-tests/XiaomiRemote.Tests/          xUnit 测试（手势、报告解码、路由、配置、结构体布局）
-tools/autostart.ps1                开机自启动管理脚本（install/status/start/stop/uninstall，UTF-8 with BOM）
-tools/make-icon.ps1                应用图标生成脚本（重绘后运行即可，再重新发布三个 exe）
-tools/publish-release.ps1          发行包构建（自包含单文件三 exe + 配置/脚本/文档 → release\*.zip）
-tools/EtwProbe/                    早期抓包脚本：bth-etw.ps1（注册表 enable/restore/capture）、parse_etw.py
-tools/RemoteProbe/                 早期特征探测工具
-logs/                              12 键抓包证据、汇总、ETW 注册表备份、真机与自启日志
-```
+- [✨ 功能特性](#-功能特性)
+- [📥 下载与安装](#-下载与安装)
+- [🎮 默认按键映射](#-默认按键映射)
+- [🖥️ GUI 控制台](#-gui-控制台)
+- [⌨️ 命令说明](#-命令说明)
+- [🔄 开机自启动](#-开机自启动静默后台运行)
+- [🚀 从源码构建与开发](#-从源码构建与开发)
+- [⚙️ 配置与手势语义](#-配置文件与手势语义)
+- [🛡️ 工作原理与安全边界](#-工作原理与安全边界)
+- [⚠️ 已知限制](#-已知限制)
+- [📋 证据与真机测试](#-抓包证据与真机测试记录)
+- [🗺️ 后续计划](#-后续计划)
 
-## 环境要求
+</details>
 
-- Windows 11 x64（本机验证环境：Windows 11 26H2 build 26300，Secure Boot 开启）
-- .NET 9 SDK
-- 管理员权限（`run` / `rebind` / `restore` 及实时 ETW 会话）
-- **BthPort ETW 注册表三项已配置且已完整重启系统**：
+## ✨ 功能特性
 
-| 注册表值 | 位置 | 值 |
-| --- | --- | --- |
-| `EtwLogSensitiveData` | `HKLM\SYSTEM\CurrentControlSet\Services\BthPort\Parameters` | `1` |
-| `MaxEtwBytes` | 同上 | `1024` |
-| `EtwDropLargeEvents` | 同上 | `0` |
+| 功能 | 说明 |
+| --- | --- |
+| 🎯 **只作用于指定遥控器** | 按蓝牙地址 + VID/PID 精确定位单个设备实例；不改物理键盘、不用全局钩子拦截其他输入 |
+| 🔌 **驱动级屏蔽原生按键** | 用 SetupAPI 把遥控器键盘子设备单独改绑到通用 `input.inf`（免重启，退出自动恢复 `keyboard.inf`） |
+| 🎹 **12 键完全可配置** | 点按 / 长按 / 阈值，GUI 内直接在物理键盘上录制任意组合键（含 `Esc`） |
+| ⌨️ **长按 = 按住映射键 + 系统同速连发** | 未配长按的键镜像遥控器按键状态，按系统重复速率自动连发（读取 `KeyboardDelay`/`KeyboardSpeed`），与长按物理键盘手感一致 |
+| 🎙️ **语音键手势** | 短按（松手触发）`LeftCtrl+LeftWin+Tab`；按住 ≥400ms 按住 `RightAlt` —— 微信输入法语音实测可用 |
+| ⚡ **配置热加载** | GUI 保存或 `xiaomi-remote reload` 后立即生效，无需重启后台 |
+| 🚀 **开机静默自启** | 计划任务 + 无窗口启动器，登录即接管，**无窗口、无弹窗、无 UAC** |
+| 🖥️ **WPF 控制台** | 电量/型号等 GATT 读取、点照片键位改映射、实时按键高亮、单键启停、关闭可选托盘 |
+| 🛡️ **安全恢复** | 正常退出 / 关闭窗口 / 注销 / 关机均自动释放按键并恢复原生驱动，`restore` 兜底 |
+| 📦 **下载即用** | 自包含单文件 exe，**免安装 .NET**，Windows 10/11 x64 |
 
-启用 / 查看 / 恢复（脚本会备份到 `logs/etw-registry-backup.json`）：
+## 📥 下载与安装
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 status
-powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 enable    # 之后需完整重启系统
-powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 restore
-```
+前往 **[GitHub Releases](https://github.com/ashtondebug/xiaomi-remote/releases)** 下载：
 
-> 若未启用这三项（或未重启），ETW 中的 ATT 通知会被系统脱敏，只剩 3 字节头；软件会检测到并拒绝工作，不会按错误数据触发按键。
+| 下载 | 说明 |
+| --- | --- |
+| **`XiaomiRemote-v1.0.0-win-x64.zip`（推荐）** | 完整工具包：三个自包含单文件 exe + `config/` + 自启与 ETW 脚本 + `使用说明.txt`。**内置 .NET 运行时，无需安装任何依赖** |
+| 单个 `xiaomi-remote-gui.exe` | 也能独立运行：自动在 `%APPDATA%\XiaomiRemote\config.json` 创建配置，启停后台不依赖命令行进程；完整功能（开机自启、ETW 启用）仍建议用整个压缩包 |
 
-## 构建与测试
+### 首次使用（4 步）
 
-```powershell
-dotnet build XiaomiRemote.sln
-dotnet test XiaomiRemote.sln
-```
+1. **配对**：蓝牙设置中添加遥控器（同时长按 **主页 + 菜单** 3 秒进入配对状态）
+2. **启用抓键通道（仅一次）**：管理员 PowerShell 运行 `tools\EtwProbe\bth-etw.ps1 enable`，然后**完整重启电脑**
+3. **运行** `dist\xiaomi-remote-gui.exe`：查看电量与状态、点击照片键位改映射（保存即热生效）
+4. **（可选）开机自启**：管理员 PowerShell 运行 `tools\autostart.ps1 install`（弹 UAC 点“是”；卸载用 `uninstall`）
 
-## 发行版（GitHub Releases）
-
-下载即用：https://github.com/ashtondebug/xiaomi-remote/releases
-
-- **`XiaomiRemote-v1.0.0-win-x64.zip`**：自包含**单文件**发布（内置 .NET 运行时，**无需安装任何依赖**），解压后按包内 `使用说明.txt` 四步走：配对遥控器 → `tools\EtwProbe\bth-etw.ps1 enable`（管理员，一次）并重启 → 运行 `dist\xiaomi-remote-gui.exe` → 可选 `tools\autostart.ps1 install` 安装开机自启。
-- zip 保持与仓库一致的 `dist/`、`config/`、`tools/` 结构，自启与 ETW 脚本可直接使用。
-- **单独下载任意一个 exe 也能运行**：GUI 自动在 `%APPDATA%\XiaomiRemote\config.json` 创建默认配置，启停后台不依赖命令行进程（命名事件 + 计划任务）；但完整功能（开机自启、ETW 启用）仍建议使用整个压缩包。
-- 本地重新打包：`powershell -File tools\publish-release.ps1 -Version v1.0.0` → 产物 `release\XiaomiRemote-v1.0.0-win-x64.zip`（含 `IncludeNativeLibrariesForSelfExtract`，确保单文件内含 WPF 原生库）。
-
-## 快速开始
-
-在仓库根目录执行（前 4 条不需要管理员，`run` 需要管理员终端）：
+本地重新打包：
 
 ```powershell
-# 1. 生成默认配置 config/config.json（已存在则加 --force 覆盖）
-dotnet run --project src\XiaomiRemote.Cli -- init-config --config config\config.json
-
-# 2. 校验配置并查看最终映射
-dotnet run --project src\XiaomiRemote.Cli -- validate-config --config config\config.json
-
-# 3. 查看管理员权限、ETW 注册表状态、匹配设备及当前驱动
-dotnet run --project src\XiaomiRemote.Cli -- status --config config\config.json
-
-# 4. 列出匹配的在场 HID 设备
-dotnet run --project src\XiaomiRemote.Cli -- devices --config config\config.json --verbose
-
-# 5. （管理员终端）正式运行
-dotnet run --project src\XiaomiRemote.Cli -- run --config config\config.json
+powershell -File tools\publish-release.ps1 -Version v1.0.0   # → release\XiaomiRemote-v1.0.0-win-x64.zip
 ```
 
-发布后可直接得到 `xiaomi-remote.exe`、`xiaomi-remote-boot.exe` 与 GUI 控制台 `xiaomi-remote-gui.exe`：
+## 🎮 默认按键映射
 
-```powershell
-dotnet publish src\XiaomiRemote.Cli -c Release -o dist
-dotnet publish src\XiaomiRemote.Boot -c Release -o dist
-dotnet publish src\XiaomiRemote.Gui -c Release -o dist
-```
+12 个按键的 HID usage 已用本机 ETW 抓包实测确认（`logs/bth-etw-step2.parsed.jsonl` 覆盖 11 键，`logs/bth-etw-step3.parsed.jsonl` 补充音量减 `0x81`）。报告均为连接 `conn=0x0200`、ATT 特征 `0x002E`、8 字节 `[mod, 0, usage…]`：
 
-### 建议的真机验证顺序
+| 配置键名 | 中文名 | HID usage | 默认映射（tap） | 默认长按（hold） |
+| --- | --- | --- | --- | --- |
+| `voice` | 语音 | `0x3E` | `LeftCtrl+LeftWin+Tab`（松手触发） | `RightAlt` @ 400ms |
+| `up` | 方向上 | `0x52` | `Up` | — |
+| `down` | 方向下 | `0x51` | `Down` | — |
+| `left` | 方向左 | `0x50` | `Left` | — |
+| `right` | 方向右 | `0x4F` | `Right` | — |
+| `ok` | 确定 | `0x28` | `Enter` | — |
+| `home` | 主页 | `0x4A` | `LeftCtrl+V`（粘贴） | — |
+| `back` | 返回 | `0xF1` | `Backspace` | — |
+| `menu` | 菜单 | `0x65` | `Space` | — |
+| `volume_up` | 音量加 | `0x80` | `VolumeUp` | — |
+| `volume_down` | 音量减 | `0x81` | `VolumeDown` | — |
+| `power` | 电源 | `0x66` | `Esc` | — |
 
-1. **先验证 ETW 读键（不改绑、不注入、需管理员）**：保持遥控器原生键盘驱动，运行
+抓包中的无关数据已在路由层过滤：`conn=0x0201` 的鼠标报告 `attr=0x0018`（6 字节）、`conn=0x0200` 的 `attr=0x001D` 通知、ATVV 语音音频通知（`0x003C/0x0040/0x0044/0x0048`）等；`KeyReportTracker.TryDecodeUsages` 还要求报告为 8 字节且第 2 字节（保留字节）为 0。
 
-   ```powershell
-   xiaomi-remote run --config config\config.json --no-rebind --dry-run --verbose
-   ```
+> 改映射最简单的方式是 GUI：点照片上的键 → 录制 → 保存即热生效；也可直接编辑 `config/config.json` 后执行 `xiaomi-remote reload`。
 
-   依次按 12 个键，日志应显示 `报告 conn=... attr=0x002E value=...` 与对应的 `按下:` / `释放:` / `点按:` / `长按:` 日志（未配置长按的按键按下即按住映射键、松手释放；语音键短按在松手时触发 `LeftCtrl+LeftWin+Tab`，按住 ≥400ms 进入 `RightAlt`）。此时原生按键也会生效，属于预期。
-   > 首次使用注册表配置后，请确认是在完整重启系统之后运行的。
+## 🖥️ GUI 控制台
 
-2. **验证改绑/恢复**（管理员）：
+运行 `dist\xiaomi-remote-gui.exe`（**普通权限**即可，与后台接管共存）：
 
-   ```powershell
-   xiaomi-remote rebind --config config\config.json
-   xiaomi-remote status  --config config\config.json   # 应显示 通用 HID (input.inf)
-   # 此时按遥控器不应有任何系统按键反应
-   xiaomi-remote restore --config config\config.json   # 应恢复为 原生键盘 (keyboard.inf / kbdhid)
-   ```
+| 区域 | 能力 |
+| --- | --- |
+| **遥控器信息** | WinRT GATT 读取：名称、型号/固件/厂商（设备信息服务 `180A`）、蓝牙地址、连接状态、**电量**（电池服务 `180F` / 特征 `2A19`，进度条） |
+| **运行状态** | 每 5 秒刷新：后台进程、计划任务、设备驱动（通用 HID / 原生键盘）、BthPort ETW 注册表 |
+| **启停按钮** | 单按钮切换：绿「启动后台」（`schtasks /run`，免管理员）↔ 红「停止后台」（命名事件优雅退出并恢复驱动），颜色随后台真实状态同步 |
+| **照片热区** | 遥控器照片上 12 个可点热区：**悬停**橙色高亮 + 实时映射提示，**点击**打开编辑面板 |
+| **映射编辑面板** | 右侧滑出（半透明遮罩 + 滑动动画，点遮罩 / Esc / ✕ 关闭）：点按组合键**录制器**、**启用长按**开关、长按录制器、**阈值滑条**（0–5000ms）；保存前 `ConfigCompiler` 全量校验 → 原子写回 → **热加载立即生效** |
+| **实时按键高亮** | 按遥控器真键，照片对应热区绿色闪亮 700ms（后台经命名管道推送，与映射无关），用于验证键位对应 |
+| **关闭与托盘** | 点 ✕ 弹出「返回托盘 / 退出程序」并可**记住我的选择**（存 `%APPDATA%\XiaomiRemote\gui.json`，托盘右键可重置）；托盘**双击**开窗；隐藏期间按键接管、状态刷新、高亮均继续 |
 
-3. **正式运行**（管理员）：`xiaomi-remote run --config config\config.json`
-   - 用记事本/浏览器逐键验证映射；
-   - 语音键在微信输入法下：短按（松手触发）→ `LeftCtrl+LeftWin+Tab`；按住 ≥400ms → 按住 `RightAlt` 直到松手；
-   - Ctrl+C 退出后确认 `status` 显示已恢复原生键盘驱动。
+> 遥控器休眠时 GATT 读取会超时，按任意键唤醒后点“刷新”；型号/固件读不到显示“—”（取决于固件是否开放 DIS）。
 
-可用 `Start-Process` 从当前非管理员 shell 启动管理员终端：
-
-```powershell
-Start-Process powershell -Verb RunAs -ArgumentList '-NoExit','-Command','cd ''D:\Dev\小米语音遥控器''; .\dist\xiaomi-remote.exe run --config config\config.json'
-```
-
-## 命令说明
+## ⌨️ 命令说明
 
 | 命令 | 管理员 | 说明 |
 | --- | --- | --- |
@@ -175,7 +158,7 @@ Start-Process powershell -Verb RunAs -ArgumentList '-NoExit','-Command','cd ''D:
 
 退出码：`0` 成功；`1` 运行错误；`2` 用法错误；`3` 配置错误；`4` 需要管理员权限。
 
-## 开机自启动（静默后台运行）
+## 🔄 开机自启动（静默后台运行）
 
 使用 Windows 计划任务 + 无窗口启动器 `dist\xiaomi-remote-boot.exe`（`WinExe`，GUI 子系统，不创建可见窗口），登录后后台运行，**不弹出任何控制台窗口**。管理脚本为 `tools\autostart.ps1`（UTF-8 with BOM，普通 PowerShell 即可执行；需要权限的动作会自动弹出 UAC 请求提权，确认后自动完成）：
 
@@ -229,46 +212,123 @@ schtasks /query /tn XiaomiRemote  # 查看状态
 - `run` 创建手动重置命名事件 `XiaomiRemote.Run.Stop`，主循环用 `WaitHandle.WaitAny` 同时等待 Ctrl+C 与该事件，收到停止信号后停止 ETW、释放按键并恢复 `keyboard.inf`。
 - 日常想让遥控器恢复原生键盘：运行 `autostart.ps1 stop`（或 `dist\xiaomi-remote.exe stop`）；恢复后计划任务仍保留，下次登录或 `autostart.ps1 start` 会重新启动。`uninstall` 会停止、删除计划任务并执行 `restore`。
 
-## GUI 控制台（进行中：M1 信息页）
+## 🚀 从源码构建与开发
 
-启动 `dist\xiaomi-remote-gui.exe`（**普通权限**即可，与后台 `run` 共存；GATT 读取、启停按钮都走免管理员通道）。
+### 环境要求
 
-**M1 已实现：**
+- Windows 11 x64（本机验证环境：Windows 11 26H2 build 26300，Secure Boot 开启）
+- .NET 9 SDK
+- 管理员权限（`run` / `rebind` / `restore` 及实时 ETW 会话）
+- **BthPort ETW 注册表三项已配置且已完整重启系统**：
 
-- **遥控器信息**（WinRT GATT 读取，8 秒超时）：名称、型号/固件/厂商（设备信息服务 `180A`）、硬件 ID、蓝牙地址、连接状态、**电量**（电池服务 `180F` / 特征 `2A19`，进度条显示）；
-- **运行状态**（每 5 秒自动刷新）：后台进程在否、计划任务是否安装、设备驱动状态（通用 HID/原生键盘）、BthPort ETW 注册表；
-- **启动/停止切换按钮**（单按钮，状态自动同步）：绿色“启动后台”点击后走 `schtasks /run`（任务作者普通权限即可）启动接管，并变为红色“停止后台”；红色点击后走 `xiaomi-remote stop` 停止并恢复绿色，随后台实际状态自动切换；
-- **关闭窗口行为（托盘）**：点 ✕ 时弹出选择——“返回托盘（后台继续运行）”或“退出程序”，可勾选“**记住我的选择**”（存 `%APPDATA%\XiaomiRemote\gui.json`）；记住后下次直接执行不再询问，托盘右键“重置关闭时的选择”可恢复询问；托盘**双击**重新打开窗口，右键菜单含 打开/重置/退出；隐藏到托盘期间按键接管、状态刷新、实时高亮均继续运行；
-- **遥控器照片 + 可点击热区**（M4 显示层）：照片 `Assets/remote-front.png`（668×2000）以 Viewbox 缩放嵌入左侧，12 个热区按原图像素坐标标定（`power/voice/up/down/left/right/ok/home/back/menu/volume_up/volume_down`）；**悬停**显示橙色高亮 + 提示框（该键中文名 + 实时读取的当前映射摘要），**点击**选中并在状态栏显示映射详情；坐标独立于窗口缩放自动对齐，M5 校准模式可微调。
-- **遥控器照片 + 可点击热区**（M4 显示层）：照片以 Viewbox 缩放嵌入左侧，12 个热区按原图像素坐标标定（`power/voice/up/down/left/right/ok/home/back/menu/volume_up/volume_down`）；**悬停**显示橙色高亮 + 提示框（中文键名 + 实时读取的当前映射摘要），**点击**打开该键的映射编辑器；
-- **映射编辑器**（M3，**右侧滑出面板**）：点击照片热区后，主窗口右侧滑出编辑面板（半透明遮罩 + 滑动动画；点遮罩 / Esc / ✕ 关闭），不打断左侧照片与信息区——点按组合键**录制器**（点“录制”后直接在物理键盘上按组合，支持全部键名含 Esc，清空=无动作）、**启用长按**勾选 + 长按组合键录制器 + **阈值滑条**（0–5000ms，默认 400）；保存前用 `ConfigCompiler` **全量校验**（与 `validate-config` 同一套，失败不落盘），原子写回 `config.json`，并发送命名事件触发热加载——**保存后无需重启后台立即生效**；
+| 注册表值 | 位置 | 值 |
+| --- | --- | --- |
+| `EtwLogSensitiveData` | `HKLM\SYSTEM\CurrentControlSet\Services\BthPort\Parameters` | `1` |
+| `MaxEtwBytes` | 同上 | `1024` |
+| `EtwDropLargeEvents` | 同上 | `0` |
 
-注意：遥控器休眠时 GATT 读取会超时/失败，按遥控器任意键唤醒后点“刷新”；型号/固件/厂商取决于固件是否允许读取 DIS，读不到显示“—”。
+启用 / 查看 / 恢复（脚本会备份到 `logs/etw-registry-backup.json`）：
 
-**里程碑全部完成**：M1 信息页 → M2 配置热加载 → M3 映射编辑器 → M4 图片热区 → M5 实时按键高亮（坐标经人工验证，无需拖拽微调）；另有关闭行为（退出/托盘 + 记住选择）与单 exe 独立运行支持。
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 status
+powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 enable    # 之后需完整重启系统
+powershell -ExecutionPolicy Bypass -File tools\EtwProbe\bth-etw.ps1 restore
+```
 
-## 遥控器按键与默认映射
+> 若未启用这三项（或未重启），ETW 中的 ATT 通知会被系统脱敏，只剩 3 字节头；软件会检测到并拒绝工作，不会按错误数据触发按键。
 
-12 个按键的 HID usage 已用本机 ETW 抓包实测确认（`logs/bth-etw-step2.parsed.jsonl` 覆盖 11 键，`logs/bth-etw-step3.parsed.jsonl` 补充音量减 `0x81`）。报告均为连接 `conn=0x0200`、ATT 特征 `0x002E`、8 字节 `[mod, 0, usage…]`：
+### 构建、测试与发布
 
-| 配置键名 | 中文名 | HID usage | 默认映射（tap） | 默认长按（hold） |
-| --- | --- | --- | --- | --- |
-| `voice` | 语音 | `0x3E` | `LeftCtrl+LeftWin+Tab`（松手触发） | `RightAlt` @ 400ms |
-| `up` | 方向上 | `0x52` | `Up` | — |
-| `down` | 方向下 | `0x51` | `Down` | — |
-| `left` | 方向左 | `0x50` | `Left` | — |
-| `right` | 方向右 | `0x4F` | `Right` | — |
-| `ok` | 确定 | `0x28` | `Enter` | — |
-| `home` | 主页 | `0x4A` | `LeftCtrl+V`（粘贴） | — |
-| `back` | 返回 | `0xF1` | `Backspace` | — |
-| `menu` | 菜单 | `0x65` | `Space` | — |
-| `volume_up` | 音量加 | `0x80` | `VolumeUp` | — |
-| `volume_down` | 音量减 | `0x81` | `VolumeDown` | — |
-| `power` | 电源 | `0x66` | `Esc` | — |
+```powershell
+dotnet build XiaomiRemote.sln          # 构建（0 警告）
+dotnet test XiaomiRemote.sln           # 单元测试（72 项）
 
-抓包中的无关数据已在路由层过滤：`conn=0x0201` 的鼠标报告 `attr=0x0018`（6 字节）、`conn=0x0200` 的 `attr=0x001D` 通知、ATVV 语音音频通知（`0x003C/0x0040/0x0044/0x0048`）等；`KeyReportTracker.TryDecodeUsages` 还要求报告为 8 字节且第 2 字节（保留字节）为 0。
+# 发布三个 exe 到 dist\
+dotnet publish src\XiaomiRemote.Cli  -c Release -o dist
+dotnet publish src\XiaomiRemote.Boot -c Release -o dist
+dotnet publish src\XiaomiRemote.Gui  -c Release -o dist
+```
 
-## 配置文件说明（`config/config.json`）
+### 快速开始（源码运行）
+
+在仓库根目录执行（前 4 条不需要管理员，`run` 需要管理员终端）：
+
+```powershell
+# 1. 生成默认配置 config/config.json（已存在则加 --force 覆盖）
+dotnet run --project src\XiaomiRemote.Cli -- init-config --config config\config.json
+
+# 2. 校验配置并查看最终映射
+dotnet run --project src\XiaomiRemote.Cli -- validate-config --config config\config.json
+
+# 3. 查看管理员权限、ETW 注册表状态、匹配设备及当前驱动
+dotnet run --project src\XiaomiRemote.Cli -- status --config config\config.json
+
+# 4. 列出匹配的在场 HID 设备
+dotnet run --project src\XiaomiRemote.Cli -- devices --config config\config.json --verbose
+
+# 5. （管理员终端）正式运行
+dotnet run --project src\XiaomiRemote.Cli -- run --config config\config.json
+```
+
+可用 `Start-Process` 从当前非管理员 shell 启动管理员终端：
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList '-NoExit','-Command','cd ''D:\Dev\小米语音遥控器''; .\dist\xiaomi-remote.exe run --config config\config.json'
+```
+
+### 建议的真机验证顺序
+
+1. **先验证 ETW 读键（不改绑、不注入、需管理员）**：保持遥控器原生键盘驱动，运行
+
+   ```powershell
+   xiaomi-remote run --config config\config.json --no-rebind --dry-run --verbose
+   ```
+
+   依次按 12 个键，日志应显示 `报告 conn=... attr=0x002E value=...` 与对应的 `按下:` / `释放:` / `点按:` / `长按:` 日志（未配置长按的按键按下即按住映射键、松手释放；语音键短按在松手时触发 `LeftCtrl+LeftWin+Tab`，按住 ≥400ms 进入 `RightAlt`）。此时原生按键也会生效，属于预期。
+   > 首次使用注册表配置后，请确认是在完整重启系统之后运行的。
+
+2. **验证改绑/恢复**（管理员）：
+
+   ```powershell
+   xiaomi-remote rebind --config config\config.json
+   xiaomi-remote status  --config config\config.json   # 应显示 通用 HID (input.inf)
+   # 此时按遥控器不应有任何系统按键反应
+   xiaomi-remote restore --config config\config.json   # 应恢复为 原生键盘 (keyboard.inf / kbdhid)
+   ```
+
+3. **正式运行**（管理员）：`xiaomi-remote run --config config\config.json`
+   - 用记事本/浏览器逐键验证映射；
+   - 语音键在微信输入法下：短按（松手触发）→ `LeftCtrl+LeftWin+Tab`；按住 ≥400ms → 按住 `RightAlt` 直到松手；
+   - Ctrl+C 退出后确认 `status` 显示已恢复原生键盘驱动。
+
+### 目录结构
+
+```
+XiaomiRemote.sln
+config/config.json                 默认配置文件（init-config 生成）
+assets/app.ico                     应用图标（黑色遥控器 + 橙色电源键；tools/make-icon.ps1 生成，三个 exe 统一使用）
+src/XiaomiRemote.Core/             核心库（net9.0-windows）
+  Config/                          JSON 配置模型、加载与编译校验
+  Input/                           遥控器按键目录、PC 键目录、键盘报告解码、手势状态机、SendInput 注入
+  Etw/                             BthPort ETW 实时会话、HCI/ATT 解析、连接绑定路由、注册表状态检查
+  Interop/                         SetupAPI DiInstallDevice 改绑/恢复、设备定位与驱动分类
+  Runtime/                         队列 + 工作线程的按键管线
+  Diagnostics/                     日志接口
+src/XiaomiRemote.Cli/              命令行程序 xiaomi-remote
+src/XiaomiRemote.Boot/             无窗口启动器 xiaomi-remote-boot（WinExe，供计划任务自启调用）
+src/XiaomiRemote.Gui/              WPF 控制台 xiaomi-remote-gui（信息页/映射编辑/图片热区/实时高亮/托盘）
+tests/XiaomiRemote.Tests/          xUnit 测试（手势、报告解码、路由、配置、结构体布局）
+tools/autostart.ps1                开机自启动管理脚本（install/status/start/stop/uninstall，UTF-8 with BOM）
+tools/make-icon.ps1                应用图标生成脚本（重绘后运行即可，再重新发布三个 exe）
+tools/publish-release.ps1          发行包构建（自包含单文件三 exe + 配置/脚本/文档 → release\*.zip）
+tools/EtwProbe/                    早期抓包脚本：bth-etw.ps1（注册表 enable/restore/capture）、parse_etw.py
+tools/RemoteProbe/                 早期特征探测工具
+logs/                              12 键抓包证据、汇总、ETW 注册表备份、真机与自启日志
+```
+
+## ⚙️ 配置文件与手势语义
+
+### 配置格式（`config/config.json`）
 
 JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写。
 
@@ -317,7 +377,18 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 
 `tap`/`hold` 中的键名见 `KeyCatalog`（不区分大小写，忽略空格、`-`、`_`）：`A`–`Z`、`0`–`9`、`F1`–`F24`、`Left/Right/Up/Down`、`Enter`、`Esc`、`Tab`、`Space`、`Backspace`、`Delete`、`Insert`、`Home`、`End`、`PageUp`、`PageDown`、`Ctrl`/`LeftCtrl`/`RightCtrl`、`Shift`/`LeftShift`/`RightShift`、`Alt`/`LeftAlt`/`RightAlt`、`Win`/`LeftWin`/`RightWin`、`Apps`、`VolumeUp`、`VolumeDown`、`VolumeMute`、`MediaNextTrack`、`MediaPrevTrack`、`MediaPlayPause`、`MediaStop`、`CapsLock`、`NumPad0`–`NumPad9`、`PrintScreen`、`Pause`、`NumLock`、`ScrollLock`、`Multiply`、`Add`、`Subtract`、`Decimal`、`Divide` 等。别名：`Ctrl`=`LeftCtrl`、`Shift`=`LeftShift`、`Alt`=`LeftAlt`、`Win`=`LeftWin`、`RAlt`=`RightAlt` 等。
 
-## 设计细节与安全边界
+## 🛡️ 工作原理与安全边界
+
+采用与参考项目 SayAll 相同的 D2 方案：
+
+1. **屏蔽原生按键**：启动时用 SetupAPI `DiInstallDevice` 把遥控器的“键盘子设备”（`HID\...` 实例）单独改绑到系统自带的通用 HID 驱动 `input.inf`（HID-compliant device）。改绑只针对这一个设备实例，同型号或物理键盘不受影响，且无需重启。
+2. **读取按键**：通过 BthPort ETW（Event 402 / HCIRAW）实时读取遥控器与电脑之间的 HCI ACL 数据，解析 ATT Notification 中键盘报告特征 `0x002E` 的 8 字节报告（`[修饰键, 0, usage×6]`），转换成按键按下/抬起边沿。
+3. **映射与注入**：`MappingEngine` 按配置执行点按/长按状态机，通过 `SendInput` 注入目标按键；`--dry-run` 只打印动作不注入。
+4. **退出恢复**：Ctrl+C 正常退出时释放所有按住的模拟键，并把设备改绑回原生键盘驱动 `keyboard.inf` / `kbdhid`。恢复操作是幂等的，可随时用 `restore` 命令手动执行。
+
+> 改绑后 ETW 报告仍然会到达；遥控器所有按键（包括音量、电源等未映射键）都由本软件接管，需要什么动作就在配置里写什么。
+
+**设计细节**
 
 - **只作用于一台设备**：`DeviceLocator.FindKeyboards` 只枚举在场、实例 ID 以 `HID\` 开头并同时包含 `hardwareIdContains` 与 `bluetoothAddress` 的设备；匹配结果必须恰好 1 个，否则 `run` / `rebind` / `restore` 报错退出（可用 `--instance` 进一步收窄）。
 - **改绑只针对具体实例**：通过 `SetupDiBuildDriverInfoList(SPDIT_CLASSDRIVER)` 找到 `input.inf`（描述 `HID-compliant device`）或 `keyboard.inf`（描述 `HID Keyboard Device`），再对该实例调用 `DiInstallDevice`；不使用 `UpdateDriverForPlugAndPlayDevices`，不会波及同型号设备。
@@ -328,7 +399,7 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 - **ETW UserData 布局**：`[3 字节保留, kind(1B), len(LE32), packet…]`；`kind=2` 为 HCI 事件（LE Connection Complete / Disconnection Complete），`kind=3` 为 ACL 数据。
 - **连接绑定**：优先根据 LE Connection Complete 中与目标蓝牙地址一致的连接确定 `conn`；若未捕获到连接事件，则用“8 字节且保留字节为 0 的 `0x002E` 报告”首次出现来绑定；同一时刻只绑定一个连接，重连/断开/脱敏截断都会解绑并释放全部按键。
 
-## 已知限制
+## ⚠️ 已知限制
 
 - `run` / `rebind` / `restore` 必须以管理员身份运行；`run` 还要求 BthPort ETW 注册表三项已配置并完整重启过。
 - 管理员窗口下 `SendInput` 受 UIPI 限制，不能向更高完整性级别的窗口注入按键；普通（中完整性）应用与桌面不受影响。
@@ -339,7 +410,7 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 - 只处理 `conn` 键盘报告特征 `0x002E`；不同固件批次若特征句柄不同，可用 `validate-config` / 日志中的 `attr=` 确认后修改 `device.reportAttribute`。
 - BthPort ETW 注册表三项会记录蓝牙敏感数据，验证完成后如不再需要可用 `tools/EtwProbe/bth-etw.ps1 restore` 还原（还原后需完整重启系统，且旧抓包脚本与本程序的 ETW 读取将失效）。
 
-## 抓包证据与日志
+## 📋 抓包证据与真机测试记录
 
 - `logs/etw-registry-backup.json`：启用 BthPort ETW 注册表前的原值备份（原值均为空）。
 - `logs/bth-etw-step2.*`：12 键中 11 键的抓包与解析汇总（`attr=0x002E` / `conn=0x0200`）；同时记录了需过滤的鼠标与通知数据。
@@ -362,8 +433,8 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 
 > 说明：以上日志中的驱动描述在修复前误显示为 `H`（`SP_DRVINFO_DATA_V2_W` 的 `fixed char` 字段触发了 P/Invoke 字符集转换）；已改用 `fixed ushort` 使其保持 blittable，并优先从 `SP_DRVINFO_DETAIL_DATA_W.DrvDescription` 读取描述。
 
-## 后续计划
+## 🗺️ 后续计划
 
-- GUI 控制台（WPF）：**M1–M5 全部完成**（信息页、热加载、映射编辑器、图片热区、实时按键高亮），另含关闭托盘与“记住选择”；后续可选增强：热区拖拽微调、GUI 内一键安装自启。
-- 麦克风（ATVV）：方案已定（GATT 握手 → 标准 IMA 流解码 → VB-CABLE 虚拟声卡 → 微信输入法），待执行 Phase 1-3。
-- 已实现：命令行 + 配置文件、开机登录静默自启动（计划任务 + `xiaomi-remote-boot.exe`）、`stop` 优雅退出、驱动自动恢复、按键镜像长按与系统同速连发。
+- **麦克风（ATVV）**：方案已定（GATT 握手 → 标准 IMA 流解码 → VB-CABLE 虚拟声卡 → 微信输入法），待执行 Phase 1-3。
+- **GUI 可选增强**：热区拖拽微调、GUI 内一键安装自启。
+- **已完成**：命令行 + JSON 配置、开机登录静默自启动（计划任务 + `xiaomi-remote-boot.exe`）、`stop`/`reload` 优雅控制、驱动自动恢复、按键镜像长按与系统同速连发、WPF 控制台（M1–M5：信息页/热加载/映射编辑器/图片热区/实时高亮）、关闭托盘与“记住选择”、自包含单文件发行版。
