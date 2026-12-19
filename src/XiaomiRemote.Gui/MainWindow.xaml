@@ -1,0 +1,202 @@
+<Window x:Class="XiaomiRemote.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:XiaomiRemote.Gui"
+        Title="小米蓝牙语音遥控器 · 控制台"
+        Height="680" Width="1040" MinHeight="560" MinWidth="880"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Microsoft YaHei UI" FontSize="13"
+        Background="#F4F5F7">
+
+    <Window.Resources>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#1F1F1F"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#7A7A7A"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+        </Style>
+        <Style x:Key="RowValue" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#1F1F1F"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,6,0,6"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="420"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左：遥控器照片 + 可点击热区（坐标按 668×2000 原图像素标定，Viewbox 随窗口缩放自动对齐） -->
+            <Border Grid.Column="0" Background="White" BorderBrush="#E2E4E8" BorderThickness="1" CornerRadius="10">
+                <Viewbox Margin="16">
+                    <Grid Width="668" Height="2000">
+                        <Image Source="Assets/remote-front.png" Width="668" Height="2000"/>
+                        <Canvas x:Name="HotspotCanvas" Width="668" Height="2000">
+                            <Ellipse Tag="power" Width="110" Height="110" Canvas.Left="279" Canvas.Top="103"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="voice" Width="106" Height="106" Canvas.Left="281" Canvas.Top="264"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="up" Width="130" Height="120" Canvas.Left="269" Canvas.Top="410"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="down" Width="130" Height="120" Canvas.Left="269" Canvas.Top="694"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="left" Width="124" Height="130" Canvas.Left="130" Canvas.Top="547"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="right" Width="124" Height="130" Canvas.Left="414" Canvas.Top="547"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="home" Width="110" Height="110" Canvas.Left="120" Canvas.Top="848"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="back" Width="110" Height="110" Canvas.Left="279" Canvas.Top="848"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="menu" Width="110" Height="110" Canvas.Left="438" Canvas.Top="848"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="volume_up" Width="110" Height="130" Canvas.Left="279" Canvas.Top="993"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="volume_down" Width="110" Height="130" Canvas.Left="279" Canvas.Top="1153"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                            <Ellipse Tag="ok" Width="156" Height="156" Canvas.Left="256" Canvas.Top="534"
+                                     Fill="Transparent" Cursor="Hand"
+                                     MouseEnter="OnHotEnter" MouseLeave="OnHotLeave" MouseLeftButtonUp="OnHotClick"/>
+                        </Canvas>
+                    </Grid>
+                </Viewbox>
+            </Border>
+
+            <!-- 右：信息与状态 -->
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+
+                    <TextBlock Text="遥控器信息" Style="{StaticResource CardTitle}"/>
+                    <Border Background="White" BorderBrush="#E2E4E8" BorderThickness="1" CornerRadius="10" Padding="14,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="名称" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="NameText" Grid.Row="0" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="型号" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="ModelText" Grid.Row="1" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="固件" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="FirmwareText" Grid.Row="2" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="厂商" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="MfrText" Grid.Row="3" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="硬件ID" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="HardwareIdText" Grid.Row="4" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="蓝牙地址" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="AddressText" Grid.Row="5" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="连接状态" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="ConnText" Grid.Row="6" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="7" Grid.Column="0" Text="电量" Style="{StaticResource RowLabel}"/>
+                            <Grid Grid.Row="7" Grid.Column="1" Margin="0,6,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ProgressBar x:Name="BatteryBar" Minimum="0" Maximum="100" Value="0" Height="10"
+                                             VerticalAlignment="Center" BorderThickness="0"/>
+                                <TextBlock x:Name="BatteryText" Grid.Column="1" Text="—" MinWidth="46"
+                                           TextAlignment="Right" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="运行状态" Style="{StaticResource CardTitle}" Margin="0,16,0,8"/>
+                    <Border Background="White" BorderBrush="#E2E4E8" BorderThickness="1" CornerRadius="10" Padding="14,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="后台程序" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="BackendText" Grid.Row="0" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="计划任务" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="TaskText" Grid.Row="1" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="设备驱动" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="DriverText" Grid.Row="2" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="ETW 注册表" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="EtwText" Grid.Row="3" Grid.Column="1" Text="—" Style="{StaticResource RowValue}"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,4">
+                        <Button x:Name="RefreshBtn" Content="刷新" Style="{StaticResource ActionButton}" Click="OnRefreshClick"/>
+                        <Button x:Name="ToggleBtn" Content="启动后台" Click="OnToggleClick"
+                                Padding="22,7" Margin="0" Foreground="White" FontWeight="SemiBold"
+                                BorderThickness="0" Background="#2E7D32" Cursor="Hand"/>
+                    </StackPanel>
+
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="1" Background="#2B2C30" Padding="16,8">
+            <TextBlock x:Name="StatusText" Text="就绪" Foreground="#DDDDDD"/>
+        </Border>
+
+        <!-- 右侧滑出编辑器（遮罩 + 滑动动画，点击遮罩/Esc/✕ 关闭） -->
+        <Grid x:Name="EditorLayer" Grid.RowSpan="2" Visibility="Collapsed">
+            <Border x:Name="EditorScrim" Background="#99000000" MouseLeftButtonUp="OnEditorScrimClick"/>
+            <Border x:Name="EditorPanel" Width="440" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                    Background="#F4F5F7" BorderBrush="#E2E4E8" BorderThickness="1,0,0,0"
+                    Panel.ZIndex="1">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="EditorSlide" X="440"/>
+                </Border.RenderTransform>
+                <local:MappingEditorControl x:Name="Editor"/>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

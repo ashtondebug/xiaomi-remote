@@ -1,0 +1,4 @@
+﻿[2026-12-18 21:58:57.155] connecting to remote...
+[2026-12-18 21:58:57.487] device: MI RC  connection=Connected
+[2026-12-18 21:58:57.536] service discovery status: Success, services=
+[2026-12-18 21:58:57.578] ERROR: 方法调用失败，因为 [System.__ComObject] 不包含名为“GetCharacteristicsForUuidAsync”的方法。

@@ -1,0 +1,4 @@
+﻿[2026-12-18 19:11:01.318] provider={8a1f9517-3a8c-4a9e-a018-4f17a200f277} keyword=0x8000000000000000 configured=True
+[2026-12-18 19:11:01.599] etl=D:\Dev\小米语音遥控器\logs\bth-etw-step2.etl
+[2026-12-18 19:11:01.702] CAPTURE_STARTED seconds=60 at 19:11:01.702
+[2026-12-18 19:12:02.837] CAPTURE_STOPPED bytes=114688

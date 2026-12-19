@@ -1,0 +1,7 @@
+﻿[2026-12-18 19:06:00.546] backup saved: D:\Dev\小米语音遥控器\logs\etw-registry-backup.json
+[2026-12-18 19:06:00.590] wrote: EtwLogSensitiveData=1 MaxEtwBytes=1024 EtwDropLargeEvents=0
+[2026-12-18 19:06:00.686] EtwLogSensitiveData = 1
+[2026-12-18 19:06:00.704] MaxEtwBytes = 1024
+[2026-12-18 19:06:00.716] EtwDropLargeEvents = 0
+[2026-12-18 19:06:00.774] configured = True
+[2026-12-18 19:06:00.805] backup = D:\Dev\小米语音遥控器\logs\etw-registry-backup.json

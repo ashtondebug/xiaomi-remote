@@ -1,0 +1,15 @@
+﻿[2026-12-18 19:04:14.407] EtwLogSensitiveData = <missing>
+[2026-12-18 19:04:14.550] MaxEtwBytes = <missing>
+[2026-12-18 19:04:14.556] EtwDropLargeEvents = <missing>
+[2026-12-18 19:04:14.574] configured = False
+[2026-12-18 19:04:14.589] backup = <none>
+[2026-12-18 19:06:02.208] EtwLogSensitiveData = 1
+[2026-12-18 19:06:02.321] MaxEtwBytes = 1024
+[2026-12-18 19:06:02.338] EtwDropLargeEvents = 0
+[2026-12-18 19:06:02.366] configured = True
+[2026-12-18 19:06:02.377] backup = D:\Dev\小米语音遥控器\logs\etw-registry-backup.json
+[2026-12-18 19:10:45.432] EtwLogSensitiveData = 1
+[2026-12-18 19:10:45.654] MaxEtwBytes = 1024
+[2026-12-18 19:10:45.722] EtwDropLargeEvents = 0
+[2026-12-18 19:10:45.740] configured = True
+[2026-12-18 19:10:45.748] backup = D:\Dev\小米语音遥控器\logs\etw-registry-backup.json

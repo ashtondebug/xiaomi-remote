@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "device": {
+    "name": "小米蓝牙语音遥控器",
+    "bluetoothAddress": "A842A7A0B0A0",
+    "hardwareIdContains": "VID&012717_PID&32B8",
+    "reportAttribute": "0x002E"
+  },
+  "bindings": {
+    "voice": {
+      "tap": [
+        "LeftCtrl",
+        "LeftWin",
+        "Tab"
+      ],
+      "hold": [
+        "RightAlt"
+      ],
+      "holdThresholdMs": 400
+    },
+    "up": {
+      "tap": [
+        "Up"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "down": {
+      "tap": [
+        "Down"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "left": {
+      "tap": [
+        "Left"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "right": {
+      "tap": [
+        "Right"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "ok": {
+      "tap": [
+        "Enter"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "home": {
+      "tap": [
+        "LeftCtrl",
+        "V"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "back": {
+      "tap": [
+        "Backspace"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "menu": {
+      "tap": [
+        "Space"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "volume_up": {
+      "tap": [
+        "VolumeUp"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "volume_down": {
+      "tap": [
+        "VolumeDown"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    },
+    "power": {
+      "tap": [
+        "Esc"
+      ],
+      "hold": null,
+      "holdThresholdMs": 400
+    }
+  },
+  "options": {
+    "rebindOnStart": true,
+    "restoreOnExit": true,
+    "tapHoldMs": 25,
+    "etwDeliveryGraceMs": 150,
+    "logLevel": "info"
+  }
+}

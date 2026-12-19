@@ -1,0 +1,23 @@
+[20:08:00.147] [信息] 目标设备: HID\{00001812-0000-1000-8000-00805F9B34FB}_DEV_VID&012717_PID&32B8_REV&00A4_A842A7A0B0A0\B&1DC1C655&0&0000
+[20:08:00.246] [信息] 当前驱动: 原生键盘 (keyboard.inf / kbdhid) (InfPath=keyboard.inf, Service=kbdhid, DriverDesc=HID Keyboard Device)
+[20:08:01.167] [信息] 已改绑为通用 HID 驱动: C:\Windows\INF\input.inf / HID-compliant device，耗时 918 ms，needReboot=False
+[20:08:01.174] [信息] 校验通过: InfPath=input.inf, Service=（原生按键已屏蔽）
+[20:08:01.189] [信息] BthPort ETW 实时监听已启动（会话 XiaomiRemoteBthEtw），等待遥控器按键。按 Ctrl+C 退出。
+[20:08:18.647] [信息] 已绑定遥控器连接: conn=0x0200（来源: 报告特征 0x002E）
+[20:08:18.696] [信息] 点按: 语音 -> LeftCtrl+LeftWin+Tab（按住 40ms）
+[20:08:20.093] [信息] 点按: 语音 -> LeftCtrl+LeftWin+Tab（按住 2ms）
+[20:08:21.734] [信息] 点按: 语音 -> LeftCtrl+LeftWin+Tab（按住 2ms）
+[20:08:23.156] [信息] 点按: 语音 -> LeftCtrl+LeftWin+Tab（按住 40ms）
+[20:08:28.526] [信息] 点按: 方向上 -> Up
+[20:08:29.725] [信息] 点按: 方向下 -> Down
+[20:08:30.164] [信息] 点按: 方向左 -> Left
+[20:08:30.820] [信息] 点按: 方向右 -> Right
+[20:08:31.368] [信息] 点按: 确定 -> Enter
+[20:08:32.460] [信息] 点按: 返回 -> Backspace
+[20:08:33.114] [信息] 点按: 主页 -> Home
+[20:08:33.645] [信息] 点按: 菜单 -> Apps
+[20:08:34.307] [信息] 点按: 音量加 -> VolumeUp
+[20:08:34.964] [信息] 点按: 音量减 -> VolumeDown
+[20:08:35.725] [信息] 点按: 音量加 -> VolumeUp
+[20:08:40.859] [警告] 控制台窗口正在关闭或系统会话结束，正在停止并恢复驱动...
+[20:08:41.306] [信息] 已恢复原生键盘驱动: C:\Windows\INF\keyboard.inf / HID Keyboard Device，耗时 336 ms

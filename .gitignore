@@ -1,0 +1,16 @@
+# 构建产物
+bin/
+obj/
+dist/
+release/
+.vs/
+*.user
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 持续变化的运行时日志（不入库；静态的抓包/验证日志保留在 logs/ 作为证据）
+logs/autostart.log
+logs/autostart-setup.log
+logs/boot-error.log

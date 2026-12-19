@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{E03BBFBC-77A8-4E36-B6BF-729199F18046}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaomiRemote.Core", "src\XiaomiRemote.Core\XiaomiRemote.Core.csproj", "{AA0074EB-1ACC-4521-B031-4841C0F6F70B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaomiRemote.Cli", "src\XiaomiRemote.Cli\XiaomiRemote.Cli.csproj", "{82DD0F41-FCF6-4BD1-8A8B-280E216099C2}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{5A7930A1-B530-4FC5-B09D-A89E82711F1D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaomiRemote.Tests", "tests\XiaomiRemote.Tests\XiaomiRemote.Tests.csproj", "{C4396C07-3B76-47CA-B4E4-7D32C19124F2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaomiRemote.Boot", "src\XiaomiRemote.Boot\XiaomiRemote.Boot.csproj", "{FEA7F112-D743-4EDE-8E1B-0C88F950D846}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "XiaomiRemote.Gui", "src\XiaomiRemote.Gui\XiaomiRemote.Gui.csproj", "{F8F527CC-39F6-4166-89F8-756B3B3F7F72}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AA0074EB-1ACC-4521-B031-4841C0F6F70B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AA0074EB-1ACC-4521-B031-4841C0F6F70B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AA0074EB-1ACC-4521-B031-4841C0F6F70B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AA0074EB-1ACC-4521-B031-4841C0F6F70B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{82DD0F41-FCF6-4BD1-8A8B-280E216099C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{82DD0F41-FCF6-4BD1-8A8B-280E216099C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{82DD0F41-FCF6-4BD1-8A8B-280E216099C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{82DD0F41-FCF6-4BD1-8A8B-280E216099C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C4396C07-3B76-47CA-B4E4-7D32C19124F2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C4396C07-3B76-47CA-B4E4-7D32C19124F2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C4396C07-3B76-47CA-B4E4-7D32C19124F2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C4396C07-3B76-47CA-B4E4-7D32C19124F2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FEA7F112-D743-4EDE-8E1B-0C88F950D846}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FEA7F112-D743-4EDE-8E1B-0C88F950D846}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FEA7F112-D743-4EDE-8E1B-0C88F950D846}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FEA7F112-D743-4EDE-8E1B-0C88F950D846}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F8F527CC-39F6-4166-89F8-756B3B3F7F72}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F8F527CC-39F6-4166-89F8-756B3B3F7F72}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F8F527CC-39F6-4166-89F8-756B3B3F7F72}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F8F527CC-39F6-4166-89F8-756B3B3F7F72}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AA0074EB-1ACC-4521-B031-4841C0F6F70B} = {E03BBFBC-77A8-4E36-B6BF-729199F18046}
+		{82DD0F41-FCF6-4BD1-8A8B-280E216099C2} = {E03BBFBC-77A8-4E36-B6BF-729199F18046}
+		{C4396C07-3B76-47CA-B4E4-7D32C19124F2} = {5A7930A1-B530-4FC5-B09D-A89E82711F1D}
+		{FEA7F112-D743-4EDE-8E1B-0C88F950D846} = {E03BBFBC-77A8-4E36-B6BF-729199F18046}
+		{F8F527CC-39F6-4166-89F8-756B3B3F7F72} = {E03BBFBC-77A8-4E36-B6BF-729199F18046}
+	EndGlobalSection
+EndGlobal

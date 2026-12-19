@@ -1,0 +1,4 @@
+﻿[2026-12-18 21:24:19.359] provider={8a1f9517-3a8c-4a9e-a018-4f17a200f277} keyword=0x8000000000000000 configured=True
+[2026-12-18 21:24:19.378] etl=D:\Dev\小米语音遥控器\logs\voice-capture2.etl
+[2026-12-18 21:24:19.476] CAPTURE_STARTED seconds=30 at 21:24:19.475
+[2026-12-18 21:24:50.376] CAPTURE_STOPPED bytes=409600

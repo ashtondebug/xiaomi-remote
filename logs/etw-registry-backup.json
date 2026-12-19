@@ -1,0 +1,13 @@
+﻿{
+    "createdLocal":  "2026-12-18T19:05:57.1586561+08:00",
+    "previous":  {
+                     "EtwLogSensitiveData":  null,
+                     "MaxEtwBytes":  null,
+                     "EtwDropLargeEvents":  null
+                 },
+    "written":  {
+                    "EtwLogSensitiveData":  1,
+                    "MaxEtwBytes":  1024,
+                    "EtwDropLargeEvents":  0
+                }
+}

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- windows10 TFM 提供 WinRT 投影（GATT 读电量/DIS），UseWPF 提供桌面 UI -->
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>xiaomi-remote-gui</AssemblyName>
+    <RootNamespace>XiaomiRemote.Gui</RootNamespace>
+    <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
+    <UseWindowsForms>true</UseWindowsForms>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XiaomiRemote.Core\XiaomiRemote.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms 会注入 System.Windows.Forms / System.Drawing 全局 using，
+         与 WPF 的 Application/UserControl/事件类型撞名（CS0104），这里移除；
+         托盘代码用 `using WinForms = ...` 别名按需引入。 -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\remote-front.png" />
+    <!-- 托盘图标（NotifyIcon）与窗口图标：以 pack URI AppIcon.ico 暴露 -->
+    <Resource Include="..\..\assets\app.ico" Link="AppIcon.ico" />
+  </ItemGroup>
+
+</Project>
