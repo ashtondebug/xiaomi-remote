@@ -259,6 +259,7 @@ internal static class Program
                 continue;
             }
             var line = $"tap={FormatKeys(b.Tap)}";
+            if (b.HasDouble) line += $"  double={FormatKeys(b.Double)} @ {b.DoubleThresholdMs}ms";
             if (b.HasHold) line += $"  hold={FormatKeys(b.Hold)} @ {b.HoldThresholdMs}ms";
             Console.WriteLine($"  {label,-30} {line}");
         }

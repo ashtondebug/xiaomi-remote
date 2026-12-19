@@ -154,6 +154,66 @@ public class ConfigTests
     }
 
     [Fact]
+    public void DoubleCompilesWithDefaultThresholdAndDescribeShowsIt()
+    {
+        var cfg = AppConfig.CreateDefault();
+        cfg.Bindings["up"].Double = new List<string> { "Space", "Enter" };
+        var (compiled, errors) = ConfigCompiler.Compile(cfg);
+        Assert.Empty(errors);
+
+        var up = compiled!.BindingsByUsage[ButtonCatalog.UsageUp];
+        Assert.True(up.HasDouble);
+        Assert.Equal(new[] { "Space", "Enter" }, up.Double.Select(k => k.Name));
+        Assert.Equal(350, up.DoubleThresholdMs);
+        Assert.Contains("double=Space+Enter @350ms", up.Describe());
+        Assert.Contains("tap=Up", up.Describe());
+
+        // 其余键默认未启用双击
+        Assert.False(compiled.BindingsByUsage[ButtonCatalog.UsageDown].HasDouble);
+        Assert.DoesNotContain("double=", compiled.BindingsByUsage[ButtonCatalog.UsageDown].Describe());
+    }
+
+    [Fact]
+    public void NullOrEmptyDoubleMeansDoubleDisabledAndSkipsThresholdValidation()
+    {
+        var cfg = AppConfig.CreateDefault();
+        cfg.Bindings["up"].Double = null;
+        cfg.Bindings["up"].DoubleThresholdMs = 0; // 未启用 double 时不校验阈值
+        var (compiled, errors) = ConfigCompiler.Compile(cfg);
+        Assert.Empty(errors);
+        Assert.False(compiled!.BindingsByUsage[ButtonCatalog.UsageUp].HasDouble);
+
+        cfg.Bindings["up"].Double = new List<string>();
+        var (compiled2, errors2) = ConfigCompiler.Compile(cfg);
+        Assert.Empty(errors2);
+        Assert.False(compiled2!.BindingsByUsage[ButtonCatalog.UsageUp].HasDouble);
+    }
+
+    [Fact]
+    public void RejectsUnknownKeyNameInDouble()
+    {
+        var cfg = AppConfig.CreateDefault();
+        cfg.Bindings["up"].Double = new List<string> { "NoSuchKey" };
+        var (compiled, errors) = ConfigCompiler.Compile(cfg);
+        Assert.Null(compiled);
+        Assert.Contains(errors, e => e.Contains("bindings.up.double") && e.Contains("NoSuchKey"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(60001)]
+    public void RejectsOutOfRangeDoubleThresholdWhenDoubleEnabled(int threshold)
+    {
+        var cfg = AppConfig.CreateDefault();
+        cfg.Bindings["up"].Double = new List<string> { "Space" };
+        cfg.Bindings["up"].DoubleThresholdMs = threshold;
+        var (compiled, errors) = ConfigCompiler.Compile(cfg);
+        Assert.Null(compiled);
+        Assert.Contains(errors, e => e.Contains("bindings.up.doubleThresholdMs"));
+    }
+
+    [Fact]
     public void KeyCatalogAliasesResolve()
     {
         Assert.True(KeyCatalog.TryResolve("Ctrl", out var ctrl));

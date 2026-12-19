@@ -597,11 +597,20 @@ public partial class MainWindow : Window
             var threshold = binding.TryGetProperty("holdThresholdMs", out var t) && t.ValueKind == JsonValueKind.Number
                 ? t.GetInt32()
                 : 400;
+            var dbl = ReadKeyList(binding, "double");
+            var dblWindow = binding.TryGetProperty("doubleThresholdMs", out var d) && d.ValueKind == JsonValueKind.Number
+                ? d.GetInt32()
+                : 350;
 
             var summary = "点按: " + (tap.Length == 0 ? "无动作" : tap);
-            summary += hold.Length == 0
-                ? "；无长按（按住=按住映射键，自动连发）"
-                : $"；长按: {hold} @{threshold}ms";
+            if (hold.Length == 0)
+                summary += dbl.Length == 0
+                    ? "；无长按（按住=按住映射键，自动连发）"
+                    : "；无长按（双击键不镜像按住）";
+            else
+                summary += $"；长按: {hold} @{threshold}ms";
+            if (dbl.Length > 0)
+                summary += $"；双击: {dbl} @{dblWindow}ms";
             return summary;
         }
         catch (Exception ex)

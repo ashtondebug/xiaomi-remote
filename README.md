@@ -60,7 +60,8 @@
 | --- | --- |
 | **只作用于指定遥控器** | 按蓝牙地址 + VID/PID 精确定位单个设备实例；不改物理键盘、不用全局钩子拦截其他输入 |
 | **驱动级屏蔽原生按键** | 用 SetupAPI 把遥控器键盘子设备单独改绑到通用 `input.inf`（免重启，退出自动恢复 `keyboard.inf`） |
-| **12 键完全可配置** | 点按 / 长按 / 阈值，GUI 内直接在物理键盘上录制任意组合键（含 `Esc`） |
+| **12 键完全可配置** | 点按 / 长按 / 双击 / 阈值，GUI 内直接在物理键盘上录制任意组合键（含 `Esc`） |
+| **快速双击触发独立动作** | 某键配置 `double` 后，快速连按两下遥控器按键即触发双击组合键；单击在双击窗口（默认 350ms）超时后补发，长按仍可用且优先 |
 | **长按 = 按住映射键 + 系统同速连发** | 未配长按的键镜像遥控器按键状态，按系统重复速率自动连发（读取 `KeyboardDelay`/`KeyboardSpeed`），与长按物理键盘手感一致 |
 | **语音键手势** | 短按（松手触发）`LeftCtrl+LeftWin+Tab`；按住 ≥400ms 按住 `RightAlt` —— 微信输入法语音实测可用 |
 | **配置热加载** | GUI 保存或 `xiaomi-remote reload` 后立即生效，无需重启后台 |
@@ -126,7 +127,7 @@ powershell -File tools\publish-release.ps1 -Version v1.0.0   # → release\Xiaom
 | **运行状态** | 每 5 秒刷新：后台进程、计划任务、设备驱动（通用 HID / 原生键盘）、BthPort ETW 注册表 |
 | **启停按钮** | 单按钮切换：绿「启动后台」（`schtasks /run`，免管理员），启动后变为红「停止后台」（命名事件优雅退出并恢复驱动），颜色随后台真实状态同步 |
 | **照片热区** | 遥控器照片上 12 个可点热区：**悬停**橙色高亮 + 实时映射提示，**点击**打开编辑面板 |
-| **映射编辑面板** | 右侧滑出（半透明遮罩 + 滑动动画；点遮罩、按 Esc 或点关闭按钮均可关闭）：点按组合键**录制器**、**启用长按**开关、长按录制器、**阈值滑条**（0–5000ms）；保存前 `ConfigCompiler` 全量校验，原子写回，**热加载立即生效** |
+| **映射编辑面板** | 右侧滑出（半透明遮罩 + 滑动动画；点遮罩、按 Esc 或点关闭按钮均可关闭）：点按组合键**录制器**、**启用长按**开关、长按录制器、**阈值滑条**（0–5000ms）、**启用双击**开关、双击录制器、**双击窗口滑条**（100–2000ms）；保存前 `ConfigCompiler` 全量校验，原子写回，**热加载立即生效** |
 | **实时按键高亮** | 按遥控器真键，照片对应热区绿色闪亮 700ms（后台经命名管道推送，与映射无关），用于验证键位对应 |
 | **关闭与托盘** | 点关闭按钮弹出「返回托盘 / 退出程序」并可**记住我的选择**（存 `%APPDATA%\XiaomiRemote\gui.json`，托盘右键可重置）；托盘**双击**开窗；隐藏期间按键接管、状态刷新、高亮均继续 |
 
@@ -290,7 +291,7 @@ Start-Process powershell -Verb RunAs -ArgumentList '-NoExit','-Command','cd ''D:
    xiaomi-remote run --config config\config.json --no-rebind --dry-run --verbose
    ```
 
-   依次按 12 个键，日志应显示 `报告 conn=... attr=0x002E value=...` 与对应的 `按下:` / `释放:` / `点按:` / `长按:` 日志（未配置长按的按键按下即按住映射键、松手释放；语音键短按在松手时触发 `LeftCtrl+LeftWin+Tab`，按住 ≥400ms 进入 `RightAlt`）。此时原生按键也会生效，属于预期。
+   依次按 12 个键，日志应显示 `报告 conn=... attr=0x002E value=...` 与对应的 `按下:` / `释放:` / `点按:` / `长按:` / `双击:` 日志（未配置长按的按键按下即按住映射键、松手释放；语音键短按在松手时触发 `LeftCtrl+LeftWin+Tab`，按住 ≥400ms 进入 `RightAlt`；配置了 `double` 的按键双击时打印 `双击:`）。此时原生按键也会生效，属于预期。
    > 首次使用注册表配置后，请确认是在完整重启系统之后运行的。
 
 2. **验证改绑/恢复**（管理员）：
@@ -354,7 +355,8 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
       "hold": ["RightAlt"],
       "holdThresholdMs": 400
     },
-    "power": { "tap": ["Esc"], "hold": null, "holdThresholdMs": 400 }
+    "power": { "tap": ["Esc"], "hold": null, "holdThresholdMs": 400 },
+    "up": { "tap": ["Up"], "hold": null, "holdThresholdMs": 400, "double": ["Space"], "doubleThresholdMs": 350 }
     // … 其余按键
   },
   "options": {
@@ -374,15 +376,23 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 - `tap`：组合键列表，按顺序依次按下、再逆序放开；空数组 `[]` 表示无动作。`bindings` 中未出现的按键也无动作。
 - `hold`：可选长按组合键列表；`null` 或 `[]` 视为未配置长按。按住达到阈值时依次按下，松手时逆序放开并保持按住状态直到松手。
 - `holdThresholdMs`：长按阈值（毫秒，0..60000），仅配置了 `hold` 时生效。
+- `double`：可选双击组合键列表；`null` 或 `[]` 视为未启用双击。
+- `doubleThresholdMs`：双击窗口（毫秒，1..60000，默认 350），仅配置了 `double` 时生效——第一击松手后等待第二击的时长。
 - **没有配置 `hold`**：镜像遥控器按键状态——按下时按住 `tap` 键，松手时释放。因此**长按遥控器键 = 长按键盘上的映射键**；快速点按只产生一次按键。按住期间的**自动连发由本软件自行实现**（Windows 不会对 `SendInput` 注入的按键做自动重复），连发节奏读取系统设置 `HKCU\Control Panel\Keyboard`（`KeyboardDelay`/`KeyboardSpeed`，与真实长按物理键盘一致），例如长按方向左连续移动光标、长按返回连续退格。
 - **配置了 `hold`**：
   - 以 **ETW 事件时间戳**判定按住时长：松手事件时间 − 按下事件时间 `< holdThresholdMs` → 松手时执行 `tap`；
   - `≥ holdThresholdMs` 且松手事件先被处理 → 补发一次 `hold`（按下 → 等 `tapHoldMs` → 放开）；
   - 按住期间，实际发出 `hold` 按键要等到 `按下事件时间 + holdThresholdMs + etwDeliveryGraceMs`（本机墙钟）。`etwDeliveryGraceMs` 用于覆盖 BthPort ETW 约 100ms 的投递延迟：在阈值前松手的报告能在 hold 真正按下之前到达，从而仍按点按处理；
   - 若长按已开始，松手时立即释放 `hold` 键。
+- **配置了 `double`**（快速双击）：
+  - 该键进入**离散点击模式**：按下不再镜像按住、不再连发（双击判定需要区分两次独立点击）；
+  - 第一击松手后进入等待窗口，窗口（`doubleThresholdMs`）内出现第二击 → 执行 `double` 组合键；
+  - 窗口超时未出现第二击 → 补发被延迟的单击（`tap`）；窗口过期后再按下视为新序列的第一击；
+  - **双击与长按可同时配置**：第二击按住超过 `holdThresholdMs` 仍触发长按，长按优先于双击；双击键的单击会延迟到窗口超时后才发出，窗口内第二击则改判双击；
+  - 断连、退出时等待中的双击会被取消（延迟单击不补发）。
 - 断连、重连、ETW 事件丢失、程序退出时会释放所有已按下/按住的模拟键。
 
-`tap`/`hold` 中的键名见 `KeyCatalog`（不区分大小写，忽略空格、`-`、`_`）：`A`–`Z`、`0`–`9`、`F1`–`F24`、`Left/Right/Up/Down`、`Enter`、`Esc`、`Tab`、`Space`、`Backspace`、`Delete`、`Insert`、`Home`、`End`、`PageUp`、`PageDown`、`Ctrl`/`LeftCtrl`/`RightCtrl`、`Shift`/`LeftShift`/`RightShift`、`Alt`/`LeftAlt`/`RightAlt`、`Win`/`LeftWin`/`RightWin`、`Apps`、`VolumeUp`、`VolumeDown`、`VolumeMute`、`MediaNextTrack`、`MediaPrevTrack`、`MediaPlayPause`、`MediaStop`、`CapsLock`、`NumPad0`–`NumPad9`、`PrintScreen`、`Pause`、`NumLock`、`ScrollLock`、`Multiply`、`Add`、`Subtract`、`Decimal`、`Divide` 等。别名：`Ctrl`=`LeftCtrl`、`Shift`=`LeftShift`、`Alt`=`LeftAlt`、`Win`=`LeftWin`、`RAlt`=`RightAlt` 等。
+`tap`/`hold`/`double` 中的键名见 `KeyCatalog`（不区分大小写，忽略空格、`-`、`_`）：`A`–`Z`、`0`–`9`、`F1`–`F24`、`Left/Right/Up/Down`、`Enter`、`Esc`、`Tab`、`Space`、`Backspace`、`Delete`、`Insert`、`Home`、`End`、`PageUp`、`PageDown`、`Ctrl`/`LeftCtrl`/`RightCtrl`、`Shift`/`LeftShift`/`RightShift`、`Alt`/`LeftAlt`/`RightAlt`、`Win`/`LeftWin`/`RightWin`、`Apps`、`VolumeUp`、`VolumeDown`、`VolumeMute`、`MediaNextTrack`、`MediaPrevTrack`、`MediaPlayPause`、`MediaStop`、`CapsLock`、`NumPad0`–`NumPad9`、`PrintScreen`、`Pause`、`NumLock`、`ScrollLock`、`Multiply`、`Add`、`Subtract`、`Decimal`、`Divide` 等。别名：`Ctrl`=`LeftCtrl`、`Shift`=`LeftShift`、`Alt`=`LeftAlt`、`Win`=`LeftWin`、`RAlt`=`RightAlt` 等。
 
 ## 工作原理与安全边界
 
@@ -444,4 +454,4 @@ JSON 支持 `//` 或 `/* */` 注释、尾随逗号；字段名不区分大小写
 
 - **麦克风（ATVV）**：方案已定（GATT 握手 → 标准 IMA 流解码 → VB-CABLE 虚拟声卡 → 微信输入法），待执行 Phase 1-3。
 - **GUI 可选增强**：热区拖拽微调、GUI 内一键安装自启。
-- **已完成**：命令行 + JSON 配置、开机登录静默自启动（计划任务 + `xiaomi-remote-boot.exe`）、`stop`/`reload` 优雅控制、驱动自动恢复、按键镜像长按与系统同速连发、WPF 控制台（信息页/热加载/映射编辑器/图片热区/实时高亮）、关闭托盘与“记住选择”、自包含单文件发行版。
+- **已完成**：命令行 + JSON 配置、开机登录静默自启动（计划任务 + `xiaomi-remote-boot.exe`）、`stop`/`reload` 优雅控制、驱动自动恢复、按键镜像长按与系统同速连发、按键快速双击（`double` + 双击窗口）、WPF 控制台（信息页/热加载/映射编辑器/图片热区/实时高亮）、关闭托盘与“记住选择”、自包含单文件发行版。

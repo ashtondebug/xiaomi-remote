@@ -10,14 +10,22 @@ public sealed class ResolvedBinding
     public required IReadOnlyList<KeySpec> Tap { get; init; }
     public required IReadOnlyList<KeySpec> Hold { get; init; }
     public required int HoldThresholdMs { get; init; }
+    public required IReadOnlyList<KeySpec> Double { get; init; }
+    public required int DoubleThresholdMs { get; init; }
     public bool HasHold => Hold.Count > 0;
+    public bool HasDouble => Double.Count > 0;
 
     public string Describe()
     {
-        var tap = Tap.Count == 0 ? "(无)" : string.Join("+", Tap.Select(k => k.Name));
-        if (!HasHold) return $"tap={tap}";
-        var hold = string.Join("+", Hold.Select(k => k.Name));
-        return $"tap={tap} / hold={hold} @ {HoldThresholdMs}ms";
+        var parts = new List<string>
+        {
+            "tap=" + (Tap.Count == 0 ? "(无)" : string.Join("+", Tap.Select(k => k.Name))),
+        };
+        if (HasDouble)
+            parts.Add($"double={string.Join("+", Double.Select(k => k.Name))} @{DoubleThresholdMs}ms");
+        if (HasHold)
+            parts.Add($"hold={string.Join("+", Hold.Select(k => k.Name))} @{HoldThresholdMs}ms");
+        return string.Join(" / ", parts);
     }
 }
 
@@ -103,10 +111,18 @@ public static class ConfigCompiler
             var hold = binding.Hold is null
                 ? new List<KeySpec>()
                 : ResolveKeyList(binding.Hold, $"bindings.{name}.hold", errors);
+            var dbl = binding.Double is null
+                ? new List<KeySpec>()
+                : ResolveKeyList(binding.Double, $"bindings.{name}.double", errors);
 
             if (binding.HoldThresholdMs < 0 || binding.HoldThresholdMs > 60000)
             {
                 errors.Add($"bindings.{name}.holdThresholdMs={binding.HoldThresholdMs} 超出范围（0..60000）。");
+            }
+            if (binding.Double is { Count: > 0 } &&
+                (binding.DoubleThresholdMs < 1 || binding.DoubleThresholdMs > 60000))
+            {
+                errors.Add($"bindings.{name}.doubleThresholdMs={binding.DoubleThresholdMs} 超出范围（1..60000，启用 double 时必须为正数）。");
             }
             if (binding.Hold is { Count: > 0 } && binding.HoldThresholdMs == 0)
             {
@@ -121,6 +137,8 @@ public static class ConfigCompiler
                 Tap = tap,
                 Hold = hold,
                 HoldThresholdMs = binding.HoldThresholdMs,
+                Double = dbl,
+                DoubleThresholdMs = binding.DoubleThresholdMs,
             };
             byUsage[usage] = resolved;
             list.Add(resolved);

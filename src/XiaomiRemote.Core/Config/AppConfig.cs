@@ -63,6 +63,12 @@ public sealed class BindingConfig
 
     /// <summary>长按判定阈值（毫秒）。只有配置了 hold 时生效。</summary>
     public int HoldThresholdMs { get; set; } = 400;
+
+    /// <summary>可选：快速连按两下时执行的组合键；null 或 [] 表示未启用双击。</summary>
+    public List<string>? Double { get; set; }
+
+    /// <summary>双击窗口（毫秒）：第一击松手后等待第二击的时长。只有配置了 double 时生效。</summary>
+    public int DoubleThresholdMs { get; set; } = 350;
 }
 
 public sealed class OptionsConfig

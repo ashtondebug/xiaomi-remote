@@ -9,7 +9,10 @@ namespace XiaomiRemote.Core.Input;
 /// 手势语义：
 /// - 未配置 hold 的按键：镜像遥控器按键状态——按下时按住 tap 键、松手时释放，
 ///   因此长按遥控器键 = 长按键盘上的映射键（系统按重复速率自动重复）；
-/// - 配置了 hold 的按键：tap 在松手时点按一次，hold 在按住达到阈值后按下并保持到松手。
+/// - 配置了 hold 的按键：tap 在松手时点按一次，hold 在按住达到阈值后按下并保持到松手；
+/// - 配置了 double 的按键：进入离散点击模式——第一击松手后等待 doubleThresholdMs，
+///   窗口内出现第二击则触发 double（长按仍可用，长按优先），超时补发被延迟的单击；
+///   代价是该键不再镜像按住、不再连发。ReleaseAll 会取消等待中的双击（不补发）。
 ///
 /// 时间语义：
 /// - HandleEdge 的 eventTimeMs 是 ETW 事件自身的发生时间（毫秒，FILETIME/10000），
@@ -34,6 +37,9 @@ public sealed class MappingEngine
 
         /// <summary>镜像按住期间，下一次连发按下事件的墙钟时间。</summary>
         public long NextRepeatAtMs { get; set; }
+
+        /// <summary>本次按下是双击序列的第二击（第一击松手后在窗口内再次按下）。</summary>
+        public bool IsDoubleSecond { get; set; }
     }
 
     private IReadOnlyDictionary<ushort, ResolvedBinding> _bindings;
@@ -45,6 +51,9 @@ public sealed class MappingEngine
     private readonly ILog _log;
     private readonly Func<long> _wallNowMs;
     private readonly Dictionary<ushort, ActivePress> _active = new();
+
+    /// <summary>等待第二击的 usage → 墙钟截止时间（到期未按第二击则补发被延迟的单击）。</summary>
+    private readonly Dictionary<ushort, long> _pendingDoubleUntil = new();
 
     /// <summary>本地墙钟（毫秒，自 1601-01-01 UTC 起，与 ETW 事件 TimeStamp/10000 同一时间轴）。</summary>
     public static long WallNowMs() => DateTime.UtcNow.ToFileTimeUtc() / 10_000L;
@@ -79,7 +88,7 @@ public sealed class MappingEngine
     /// </summary>
     public void UpdateBindings(IReadOnlyDictionary<ushort, ResolvedBinding> bindings) => _bindings = bindings;
 
-    /// <summary>下一个“定时器到点”的墙钟时间（等待长按判定 + 镜像按住的连发）。</summary>
+    /// <summary>下一个“定时器到点”的墙钟时间（等待长按判定 + 镜像按住的连发 + 双击窗口到期）。</summary>
     public long? NextDeadlineMs()
     {
         long? min = null;
@@ -90,6 +99,10 @@ public sealed class MappingEngine
             else if (press.TapHeld) candidate = press.NextRepeatAtMs;
             else continue;
             if (min is null || candidate < min) min = candidate;
+        }
+        foreach (var until in _pendingDoubleUntil.Values)
+        {
+            if (min is null || until < min) min = until;
         }
         return min;
     }
@@ -125,6 +138,15 @@ public sealed class MappingEngine
     {
         if (_active.ContainsKey(usage)) return;
 
+        // 双击判定：第一击松手后处于等待窗口内的再次按下 = 第二击；
+        // 窗口已过期则先补发被延迟的单击，本次按下作为新序列的第一击。
+        var isDoubleSecond = false;
+        if (_pendingDoubleUntil.Remove(usage, out var pendingUntil))
+        {
+            if (_wallNowMs() <= pendingUntil) isDoubleSecond = true;
+            else PlayTap(binding, holdDurationMs: null);
+        }
+
         var hasHold = binding.HasHold;
         var deadline = hasHold ? eventTimeMs + binding.HoldThresholdMs : long.MaxValue;
         var press = new ActivePress
@@ -133,10 +155,17 @@ public sealed class MappingEngine
             DownEventMs = eventTimeMs,
             DeadlineMs = deadline,
             HoldStartAtMs = hasHold ? deadline + _etwGraceMs : long.MaxValue,
+            IsDoubleSecond = isDoubleSecond,
         };
         _active[usage] = press;
 
-        if (!hasHold)
+        if (binding.HasDouble && !hasHold)
+        {
+            // 双击键进入离散点击模式：按下不镜像、不动作，等松手后判定单击/双击。
+            // （配置了 double 就意味着放弃了该键的镜像按住与连发。）
+            _log.Debug($"{ButtonCatalog.DisplayName(binding.Button)} 按下（双击模式，等待松手判定）。");
+        }
+        else if (!hasHold)
         {
             // 没配置 hold：镜像遥控器按键状态——按下时按住 tap 键、松手时释放。
             // 这样“长按遥控器键”与“长按键盘上的映射键”行为一致（含系统自动重复）。
@@ -170,6 +199,7 @@ public sealed class MappingEngine
     private void OnUp(ushort usage, long eventTimeMs)
     {
         if (!_active.Remove(usage, out var press)) return;
+        var binding = press.Binding;
 
         if (press.WaitingHold)
         {
@@ -178,26 +208,56 @@ public sealed class MappingEngine
             {
                 // 事件时间已达到/超过阈值，但松手事件先于墙钟长按定时器被处理：
                 // 按长按处理，补发一次 hold 按下并保持 tapHoldMs 后松开。
-                _log.Debug($"长按定时器尚未触发，但松手事件时间已超过阈值（{eventTimeMs - press.DownEventMs}ms >= {press.Binding.HoldThresholdMs}ms）。");
+                _log.Debug($"长按定时器尚未触发，但松手事件时间已超过阈值（{eventTimeMs - press.DownEventMs}ms >= {binding.HoldThresholdMs}ms）。");
                 PressAndReleaseHold(press);
+            }
+            else if (binding.HasDouble)
+            {
+                // 双击键的短按不立即执行：第一击进入等待窗口，第二击触发双击动作。
+                if (press.IsDoubleSecond) FireDouble(press);
+                else StartPendingDouble(usage, binding);
             }
             else
             {
-                PlayTap(press.Binding, eventTimeMs - press.DownEventMs);
+                PlayTap(binding, eventTimeMs - press.DownEventMs);
             }
+            return;
         }
-        else if (press.TapHeld)
-        {
-            press.TapHeld = false;
-            ReleaseKeys(press.Binding.Tap, $"释放: {ButtonCatalog.DisplayName(press.Binding.Button)}");
-        }
-        else if (press.HoldActive)
+
+        if (press.HoldActive)
         {
             EndHold(press);
+            return;
+        }
+
+        if (press.TapHeld)
+        {
+            press.TapHeld = false;
+            ReleaseKeys(binding.Tap, $"释放: {ButtonCatalog.DisplayName(binding.Button)}");
+            return;
+        }
+
+        // 无 hold 的离散键：双击键等松手后判定单击/双击；tap 为空则无动作。
+        if (binding.HasDouble)
+        {
+            if (press.IsDoubleSecond) FireDouble(press);
+            else StartPendingDouble(usage, binding);
         }
     }
 
-    /// <summary>检查所有已到期的定时器（长按判定 + 镜像按住的连发）；由工作线程定期调用（本地墙钟）。</summary>
+    /// <summary>第一击松手：进入双击等待窗口，窗口内出现第二击则改判双击，否则超时补发单击。</summary>
+    private void StartPendingDouble(ushort usage, ResolvedBinding binding)
+    {
+        _pendingDoubleUntil[usage] = _wallNowMs() + binding.DoubleThresholdMs;
+        _log.Debug($"{ButtonCatalog.DisplayName(binding.Button)} 第一击完成，等待 {binding.DoubleThresholdMs}ms 内的第二击...");
+    }
+
+    private void FireDouble(ActivePress press)
+    {
+        PlayCombo(press.Binding.Double, $"双击: {ButtonCatalog.DisplayName(press.Binding.Button)}", holdDurationMs: null);
+    }
+
+    /// <summary>检查所有已到期的定时器（长按判定 + 镜像按住的连发 + 双击窗口超时）；由工作线程定期调用（本地墙钟）。</summary>
     public void PumpDueHolds()
     {
         var now = _wallNowMs();
@@ -223,6 +283,20 @@ public sealed class MappingEngine
             foreach (var press in dueRepeat)
             {
                 if (press.TapHeld) RepeatTap(press, now);
+            }
+        }
+
+        // 双击窗口超时：补发被延迟的单击
+        if (_pendingDoubleUntil.Count > 0)
+        {
+            foreach (var usage in _pendingDoubleUntil.Where(kv => kv.Value <= now).Select(kv => kv.Key).ToList())
+            {
+                _pendingDoubleUntil.Remove(usage);
+                if (_bindings.TryGetValue(usage, out var pending))
+                {
+                    _log.Debug($"双击窗口超时，补发单击: {ButtonCatalog.DisplayName(pending.Button)}");
+                    PlayTap(pending, holdDurationMs: null);
+                }
             }
         }
     }
@@ -288,35 +362,43 @@ public sealed class MappingEngine
         _log.Info($"{reason} -> {FormatKeys(keys)}");
     }
 
-    private void PlayTap(ResolvedBinding binding, long? holdDurationMs)
+    private void PlayTap(ResolvedBinding binding, long? holdDurationMs) =>
+        PlayCombo(binding.Tap, $"点按: {ButtonCatalog.DisplayName(binding.Button)}", holdDurationMs);
+
+    private void PlayCombo(IReadOnlyList<KeySpec> keys, string label, long? holdDurationMs)
     {
-        if (binding.Tap.Count == 0)
+        if (keys.Count == 0)
         {
-            _log.Debug($"点按: {ButtonCatalog.DisplayName(binding.Button)} -> (无动作)");
+            _log.Debug($"{label} -> (无动作)");
             return;
         }
 
-        for (var i = 0; i < binding.Tap.Count; i++)
+        for (var i = 0; i < keys.Count; i++)
         {
-            if (!_injector.KeyDown(binding.Tap[i]))
-                _log.Warn($"发送按键按下失败: {binding.Tap[i].Name} (Win32={System.Runtime.InteropServices.Marshal.GetLastWin32Error()})");
+            if (!_injector.KeyDown(keys[i]))
+                _log.Warn($"发送按键按下失败: {keys[i].Name} (Win32={System.Runtime.InteropServices.Marshal.GetLastWin32Error()})");
         }
         if (_tapHoldMs > 0) Thread.Sleep(_tapHoldMs);
-        for (var i = binding.Tap.Count - 1; i >= 0; i--)
+        for (var i = keys.Count - 1; i >= 0; i--)
         {
-            if (!_injector.KeyUp(binding.Tap[i]))
-                _log.Warn($"发送按键抬起失败: {binding.Tap[i].Name} (Win32={System.Runtime.InteropServices.Marshal.GetLastWin32Error()})");
+            if (!_injector.KeyUp(keys[i]))
+                _log.Warn($"发送按键抬起失败: {keys[i].Name} (Win32={System.Runtime.InteropServices.Marshal.GetLastWin32Error()})");
         }
         var duration = holdDurationMs is null ? string.Empty : $"（按住 {holdDurationMs}ms）";
-        _log.Info($"点按: {ButtonCatalog.DisplayName(binding.Button)} -> {FormatKeys(binding.Tap)}{duration}");
+        _log.Info($"{label} -> {FormatKeys(keys)}{duration}");
     }
 
     /// <summary>
-    /// 断连/退出时收尾：取消等待中的点按（不补发），释放所有已按住的长按键。
+    /// 断连/退出时收尾：取消等待中的点按与双击（不补发），释放所有已按住的按键。
     /// 由工作线程调用，避免与 HandleEdge/PumpDueHolds 并发访问状态。
     /// </summary>
     public void ReleaseAll(string reason)
     {
+        if (_pendingDoubleUntil.Count > 0)
+        {
+            _log.Debug($"释放全部按键 ({reason}): 取消 {_pendingDoubleUntil.Count} 个等待中的双击（延迟单击不补发）。");
+            _pendingDoubleUntil.Clear();
+        }
         if (_active.Count == 0)
         {
             _log.Debug($"释放全部按键 ({reason}): 无活动按键。");

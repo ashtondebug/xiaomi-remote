@@ -303,4 +303,141 @@ public class MappingEngineTests
         h.Engine.HandleEdge(Up(ButtonCatalog.UsageMenu), T0 + 2000);
         Assert.Equal(new[] { "+LeftWin", "+D", "-D", "-LeftWin" }, h.Injector.Events);
     }
+
+    [Fact]
+    public void SecondPressWithinWindowFiresDoubleNotTap()
+    {
+        var h = new Harness(cfg =>
+        {
+            cfg.Bindings["up"].Double = new List<string> { "Space" };
+            cfg.Bindings["up"].DoubleThresholdMs = 350;
+        });
+
+        // 第一击：按下不镜像（离散点击模式），松手不立即动作，进入等待窗口。
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0);
+        Assert.Empty(h.Injector.Events);
+        h.WallMs = T0 + 80;
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 80);
+        Assert.Empty(h.Injector.Events);
+        Assert.Equal(T0 + 80 + 350, h.Engine.NextDeadlineMs());
+
+        // 窗口内第二击：触发 double。
+        h.WallMs = T0 + 150;
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0 + 150);
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 220);
+        Assert.Equal(new[] { "+Space", "-Space" }, h.Injector.Events);
+
+        // 双击已消费，之后 pump 不再补发单击。
+        h.WallMs = T0 + 1000;
+        h.Engine.PumpDueHolds();
+        Assert.Equal(new[] { "+Space", "-Space" }, h.Injector.Events);
+        Assert.Null(h.Engine.NextDeadlineMs());
+    }
+
+    [Fact]
+    public void SingleTapFiresOnlyAfterDoubleWindowExpires()
+    {
+        var h = new Harness(cfg =>
+        {
+            cfg.Bindings["up"].Double = new List<string> { "Space" };
+            cfg.Bindings["up"].DoubleThresholdMs = 350;
+        });
+
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0);
+        h.WallMs = T0 + 80;
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 80);
+        Assert.Empty(h.Injector.Events);
+
+        // 窗口内：不补发。
+        h.WallMs = T0 + 80 + 349;
+        h.Engine.PumpDueHolds();
+        Assert.Empty(h.Injector.Events);
+
+        // 窗口到期：补发被延迟的单击。
+        h.WallMs = T0 + 80 + 350;
+        h.Engine.PumpDueHolds();
+        Assert.Equal(new[] { "+Up", "-Up" }, h.Injector.Events);
+        Assert.Null(h.Engine.NextDeadlineMs());
+    }
+
+    [Fact]
+    public void PressAfterWindowExpiryFiresDelayedTapThenStartsNewSequence()
+    {
+        var h = new Harness(cfg =>
+        {
+            cfg.Bindings["up"].Double = new List<string> { "Space" };
+            cfg.Bindings["up"].DoubleThresholdMs = 350;
+        });
+
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0);
+        h.WallMs = T0 + 80;
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 80); // pending 至 T0+430
+
+        // 窗口过期后（未 pump）再次按下：先补发延迟单击，本次按下作为新序列第一击。
+        h.WallMs = T0 + 500;
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0 + 500);
+        Assert.Equal(new[] { "+Up", "-Up" }, h.Injector.Events);
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 560);
+        Assert.Equal(new[] { "+Up", "-Up" }, h.Injector.Events); // 新 pending，仍无 double
+
+        // 新序列窗口内的第二击正常触发双击。
+        h.WallMs = T0 + 700;
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0 + 700);
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 760);
+        Assert.Equal(new[] { "+Up", "-Up", "+Space", "-Space" }, h.Injector.Events);
+    }
+
+    [Fact]
+    public void SecondPressCanGrowIntoHoldAndHoldWins()
+    {
+        var h = new Harness(cfg =>
+        {
+            cfg.Bindings["up"].Double = new List<string> { "Space" };
+            cfg.Bindings["up"].Hold = new List<string> { "RightAlt" };
+            cfg.Bindings["up"].HoldThresholdMs = 400;
+        });
+
+        // 第一击短按 → pending。
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0);
+        h.WallMs = T0 + 60;
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 60);
+
+        // 第二击按住超过阈值 → 触发 hold，双击被放弃（长按优先）。
+        h.WallMs = T0 + 150;
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0 + 150);
+        h.WallMs = T0 + 150 + 400 + GraceMs;
+        h.Engine.PumpDueHolds();
+        Assert.Equal(new[] { "+RightAlt" }, h.Injector.Events);
+
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 900);
+        Assert.Equal(new[] { "+RightAlt", "-RightAlt" }, h.Injector.Events);
+
+        // 没有任何 Space（double 未触发）。
+        Assert.DoesNotContain("+Space", h.Injector.Events);
+        Assert.Null(h.Engine.NextDeadlineMs());
+    }
+
+    [Fact]
+    public void ReleaseAllCancelsPendingDoubleWithoutFiringTap()
+    {
+        var h = new Harness(cfg =>
+        {
+            cfg.Bindings["up"].Double = new List<string> { "Space" };
+            cfg.Bindings["up"].DoubleThresholdMs = 350;
+        });
+
+        h.Engine.HandleEdge(Down(ButtonCatalog.UsageUp), T0);
+        h.WallMs = T0 + 60;
+        h.Engine.HandleEdge(Up(ButtonCatalog.UsageUp), T0 + 60);
+        Assert.Equal(T0 + 60 + 350, h.Engine.NextDeadlineMs());
+
+        h.Engine.ReleaseAll("断开");
+        Assert.Empty(h.Injector.Events);
+        Assert.Null(h.Engine.NextDeadlineMs());
+
+        // 窗口期已取消：之后 pump 不补发。
+        h.WallMs = T0 + 2000;
+        h.Engine.PumpDueHolds();
+        Assert.Empty(h.Injector.Events);
+    }
 }
